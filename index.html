@@ -145,6 +145,7 @@ button:active,.c:active,.fx[onclick]:active,.box[onclick]:active,.qa button:acti
 #sab .sq{width:12px;height:12px;border-radius:4px;flex:none}
 body.selm .fab{display:none}
 .cal .x.cl{opacity:.45}
+.qa .wide{grid-column:1/-1}
 #syc{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:12;background:var(--card);border:1px solid var(--wa);color:var(--wa);border-radius:20px;padding:8px 14px;font:700 12px Manrope,sans-serif;display:none;align-items:center;cursor:pointer}
 @media(min-width:900px){#syc{left:272px}}
 @media(min-width:900px){#sab{left:calc(50% + 130px)}}
@@ -198,7 +199,7 @@ const day=S.ap.filter(a=>a.date===today),gan=day.filter(a=>a.st==='d').reduce((s
 $('#ttl').textContent='Olá'+((S.cfg&&S.cfg.shop)?', '+S.cfg.shop:'')+'!';$('#sub').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 const prox=S.ap.filter(a=>a.date>today&&a.st==='p').sort(byTime).slice(0,6);
 v.innerHTML=`<div class="sum st"><div class="box"><i class="ic">${I.cut}</i><span>Cortes hoje</span><b>${day.length}</b></div><div class="box"><i class="ic">${I.cal}</i><span>Agendamentos</span><b>${S.ap.filter(a=>a.date>=today&&a.st==='p').length}</b></div><div class="box"><i class="ic" style="color:var(--ok)">${I.dollar}</i><span>Ganho hoje</span><b>${brl(gan)}</b></div></div>
-<h2>Ações rápidas</h2><div class="qa"><button class="qp" onclick="sheet(null,iso(new Date()))">${I.cal}<span>Novo agendamento</span></button><button onclick="cSheet()">${I.users}<span>Adicionar cliente</span></button><button onclick="pSheet()">${I.box}<span>Cadastrar produto</span></button><button onclick="remSheet()">${I.bell}<span>Lembrar clientes</span></button></div>
+<h2>Ações rápidas</h2><div class="qa"><button class="qp" onclick="sheet(null,iso(new Date()))">${I.cal}<span>Novo agendamento</span></button><button onclick="cSheet()">${I.users}<span>Adicionar cliente</span></button><button onclick="pSheet()">${I.box}<span>Cadastrar produto</span></button><button onclick="remSheet()">${I.bell}<span>Lembrar clientes</span></button><button class="wide" onclick="freeSheet()">${I.clock}<span>Horários disponíveis da semana</span></button></div>
 ${(()=>{const n=S.sb.filter(b=>{const x=nextDue(b);return b.on&&dleft(x.d)<=0&&b.rk!==x.k}).length;return n?`<button class="ghost" style="width:100%;margin-top:8px;color:var(--wa)" onclick="tab='as';render()">${n} mensalidade${n>1?'s':''} para cobrar</button>`:''})()}
 <h2>Lista do dia</h2>${blkCards(today)}${list(day,'Nenhum corte marcado para hoje. Toque em + para agendar.')}
 <h2>Próximos cortes</h2>${prox.length?prox.map(a=>`<div class="c" onclick="sheet('${a.id}')"><div class="t" style="min-width:74px;font-size:13px">${parse(a.date).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}<br>${a.time}</div><div class="m"><b>${esc(a.name)}${a.rid?' ↻':''}${flag(a.name)?' <span style="color:var(--wa)">⚠</span>':''}</b><small>${esc(a.notes)||'Sem observações'}</small></div><div class="r"><b>${brl(a.price)}</b></div></div>`).join(''):'<div class="empty">Sem próximos agendamentos.</div>'}`;
@@ -500,6 +501,22 @@ function gClearId(){try{localStorage.removeItem('agenda-gcid');localStorage.remo
 function gOn(){sms({on:1});syncNow(false)}
 function gOff(){sms({on:0,dirty:0});window._gm='';window._gerr=0;try{localStorage.removeItem('agenda-gt')}catch(e){}gChip();gSheet()}
 function gInit(){document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gid()&&sm().on)setTimeout(()=>syncNow(true),1200)});window.addEventListener('online',()=>{if(gid()&&sm().on&&sm().dirty)syncNow(true)});if(gid()&&sm().on)setTimeout(()=>syncNow(true),2000)}
+function freeText(from,days,step,mode){const sh=(S.cfg&&S.cfg.shop)||'',now=new Date(),td=iso(now),nowM=now.getHours()*60+now.getMinutes(),lines=[];
+for(let i=0;i<days;i++){const d=new Date(from);d.setDate(d.getDate()+i);const ds=iso(d),c=dayCfg(ds)||{on:d.getDay()!==0,a:'09:00',b:'19:00'};if(!c.on)continue;
+const open=tm(c.a),close=tm(c.b),aps=S.ap.filter(a=>a.date===ds&&a.st!=='n').map(a=>[tm(a.time),tm(a.time)+(a.dur||40)]),out=[];
+for(let t=open;t+step<=close;t+=step){if(ds===td&&t<=nowM)continue;const hh=pad(Math.floor(t/60))+':'+pad(t%60);if(blkAt(ds,hh,step))continue;if(aps.some(x=>t<x[1]&&x[0]<t+step))continue;out.push(hh)}
+if(out.length){const w=DIAS[d.getDay()];lines.push(w[0].toUpperCase()+w.slice(1)+' ('+fdt(ds).slice(0,5)+'): '+out.join(', '))}}
+const per=mode?'na semana que vem':'nos próximos dias';
+if(!lines.length)return 'Olá! No momento não tenho horários livres '+per+'. Me chama que eu vejo um encaixe pra você.';
+return 'Olá! Estes são os horários que tenho disponíveis'+(sh?' na '+sh:'')+' '+per+':\n\n'+lines.join('\n')+'\n\nQual deles fica melhor para você?'}
+function freeSheet(mode,step){mode=mode||0;const cur=(S.cfg&&S.cfg.slot)||40;step=step||cur;if(step!==cur){S.cfg=S.cfg||{};S.cfg.slot=step;save()}
+const f=new Date();f.setHours(0,0,0,0);f.setDate(f.getDate()+7*mode);const txt=freeText(f,7,step,mode);
+$('#sh').innerHTML=`<h3>Horários disponíveis</h3><div class="btns" style="margin-top:0"><button class="${mode?'b-gh':'b-pr'}" onclick="freeSheet(0,${step})">Próximos 7 dias</button><button class="${mode?'b-pr':'b-gh'}" onclick="freeSheet(1,${step})">Semana que vem</button></div><label>Duração de cada horário</label><select id="fst" onchange="freeSheet(${mode},+this.value)">${[20,30,40,45,60,90].map(m=>`<option value="${m}" ${m===step?'selected':''}>${m} minutos</option>`).join('')}</select><label>Texto para enviar (você pode editar)</label><textarea id="ftx" rows="10">${esc(txt)}</textarea><div class="tg" id="er"></div><div class="btns"><button class="b-gh" onclick="closeS()">Fechar</button><a class="lk" href="#" target="_blank" rel="noopener" onclick="this.href='https://wa.me/?text='+encodeURIComponent($('#ftx').value)">WhatsApp</a><button class="b-pr" onclick="freeCopy()">Copiar texto</button></div>`;
+$('#bk').style.display='block';$('#sh').style.display='block'}
+function freeCopy(){const t=$('#ftx'),e=$('#er'),ok=()=>{e.style.color='var(--ok)';e.textContent='Texto copiado! Agora é só colar na conversa.'},no=()=>{e.style.color='var(--wa)';e.textContent='Não consegui copiar sozinho. O texto está selecionado: segure nele e escolha Copiar.'};
+t.focus();t.select();t.setSelectionRange(0,99999);
+const old=()=>{try{document.execCommand('copy')?ok():no()}catch(x){no()}};
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(ok).catch(old);else old()}
 function curZ(){try{return parseFloat(localStorage.getItem('agenda-bz'))||1}catch(e){return 1}}
 function applyZ(z){document.documentElement.style.setProperty('--bz',z)}
 function setZ(z){z=Math.min(1.6,Math.max(0.8,+z));try{localStorage.setItem('agenda-bz',z)}catch(e){}applyZ(z);const l=$('#zl');if(l)l.textContent=Math.round(z*100)+'%'}
